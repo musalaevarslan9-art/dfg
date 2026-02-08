@@ -1,0 +1,1800 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#070A12" />
+  <title>Lucky Jet • Signals Mini App</title>
+
+  <!-- Premium-ish free fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Telegram WebApp API -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <style>
+    :root{
+      --bg0:#070A12;
+      --bg1:#0B0F1D;
+      --txt: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.62);
+      --soft: rgba(255,255,255,.10);
+      --stroke: rgba(255,255,255,.16);
+
+      --c1:#62F6FF;     /* neon cyan */
+      --c2:#9B5CFF;     /* neon purple */
+      --c3:#FFB703;     /* hot amber */
+      --c4:#FF3D71;     /* danger pink/red */
+      --ok:#33F28A;
+
+      --shadow: 0 22px 80px rgba(0,0,0,.62);
+      --shadow2: 0 10px 30px rgba(0,0,0,.35);
+
+      --r: 18px;
+      --r2: 26px;
+
+      --font: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      --font2: Montserrat, Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+
+      --dockH: 74px;
+    }
+
+    /* Theme toggle (still dark, but different vibe) */
+    html[data-theme="deep"]{
+      --bg0:#05060E;
+      --bg1:#090C18;
+      --soft: rgba(255,255,255,.09);
+      --stroke: rgba(255,255,255,.15);
+    }
+    html[data-theme="neo"]{
+      --bg0:#060812;
+      --bg1:#0A0F22;
+      --soft: rgba(255,255,255,.11);
+      --stroke: rgba(255,255,255,.17);
+    }
+
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      color:var(--txt);
+      font-family:var(--font);
+      background: linear-gradient(180deg, var(--bg0), var(--bg1));
+      min-height:100vh;
+      overflow-x:hidden;
+    }
+
+    /* Background layer */
+    .bg{
+      position:fixed;
+      inset:0;
+      z-index:-2;
+      background:
+        radial-gradient(1100px 650px at 18% 0%, rgba(155,92,255,.25), transparent 55%),
+        radial-gradient(950px 640px at 82% 10%, rgba(98,246,255,.16), transparent 58%),
+        radial-gradient(820px 620px at 55% 88%, rgba(255,183,3,.10), transparent 60%),
+        linear-gradient(180deg, var(--bg0), var(--bg1));
+    }
+    .bg__stars{
+      position:absolute;
+      inset:0;
+      width:100%;
+      height:100%;
+      display:block;
+      z-index:-2;
+      opacity:.95;
+    }
+    /* Perspective grid (CSS) */
+    .bg__grid{
+      position:absolute;
+      inset:-40% -20%;
+      transform: perspective(900px) rotateX(62deg);
+      transform-origin: 50% 90%;
+      background:
+        linear-gradient(rgba(98,246,255,.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(155,92,255,.06) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(closest-side at 50% 70%, rgba(0,0,0,1), rgba(0,0,0,0));
+      opacity:.5;
+      filter: blur(.1px);
+      z-index:-2;
+    }
+    /* Noise overlay */
+    .bg__noise{
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      opacity:.07;
+      z-index:-1;
+      background-image: url('data:image/svg+xml;utf8,\
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160">\
+<filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" stitchTiles="stitch"/></filter>\
+<rect width="160" height="160" filter="url(%23n)" opacity=".55"/>\
+</svg>');
+      background-size: 160px 160px;
+      mix-blend-mode: overlay;
+    }
+
+    /* App layout */
+    .wrap{
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 18px 14px calc(var(--dockH) + 26px + env(safe-area-inset-bottom));
+    }
+
+    .glass{
+      background: linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.06));
+      border: 1px solid var(--stroke);
+      border-radius: var(--r2);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    .glass--soft{
+      background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.05));
+      box-shadow: var(--shadow2);
+    }
+
+    /* Gradient stroke effect */
+    .gstroke{
+      position:relative;
+    }
+    .gstroke::before{
+      content:"";
+      position:absolute;
+      inset:-1px;
+      border-radius: inherit;
+      padding:1px;
+      background: linear-gradient(90deg, rgba(98,246,255,.55), rgba(155,92,255,.55), rgba(255,183,3,.38));
+      -webkit-mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events:none;
+      opacity:.9;
+    }
+
+    /* Header */
+    .top{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom: 14px;
+    }
+    .brand{
+      display:flex;
+      gap:12px;
+      align-items:center;
+      min-width: 220px;
+    }
+    .logo{
+      width:44px;height:44px;border-radius:14px;
+      display:grid;place-items:center;
+      background: radial-gradient(circle at 30% 30%, rgba(98,246,255,.22), rgba(155,92,255,.14) 55%, rgba(255,183,3,.10));
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow: 0 12px 30px rgba(0,0,0,.35);
+      position:relative;
+      overflow:hidden;
+    }
+    .logo::after{
+      content:"";
+      position:absolute;
+      width:180%;
+      height:180%;
+      background: radial-gradient(circle at 40% 30%, rgba(255,255,255,.18), transparent 60%);
+      transform: rotate(20deg);
+      opacity:.7;
+    }
+    .logo svg{
+      width:26px;height:26px;
+      color: rgba(255,255,255,.92);
+      filter: drop-shadow(0 10px 14px rgba(0,0,0,.35));
+      z-index:1;
+    }
+    .brand__t{
+      display:flex;
+      flex-direction:column;
+      line-height:1.05;
+    }
+    .brand__t b{
+      font-family:var(--font2);
+      letter-spacing:.2px;
+      font-size:16px;
+    }
+    .brand__t span{
+      color: var(--muted);
+      font-size:12px;
+      font-weight:700;
+      letter-spacing:.2px;
+    }
+
+    .top__right{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.06);
+      color: var(--txt);
+      text-decoration:none;
+      font-weight: 800;
+      letter-spacing: .12px;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .12s ease, background .2s ease, border-color .2s ease;
+    }
+    .chip:hover{ transform: translateY(-1px); background: rgba(255,255,255,.10); }
+    .chip:active{ transform: translateY(0); }
+    .dot{
+      width:10px;height:10px;border-radius:999px;
+      background: radial-gradient(circle at 30% 30%, var(--c1), var(--c2));
+      box-shadow: 0 0 18px rgba(98,246,255,.35);
+    }
+    .chip small{
+      color: var(--muted);
+      font-weight: 800;
+      letter-spacing:.18px;
+    }
+    .chip b{
+      color: var(--c3);
+      font-weight: 900;
+      letter-spacing:.25px;
+    }
+
+    /* Hero card */
+    .hero{
+      padding: 16px;
+      display:grid;
+      grid-template-columns: 1.25fr .85fr;
+      gap: 14px;
+      margin-bottom: 14px;
+      overflow:hidden;
+      position:relative;
+    }
+    .hero::after{
+      content:"";
+      position:absolute;
+      inset:-80px -140px;
+      background:
+        radial-gradient(600px 240px at 20% 10%, rgba(98,246,255,.16), transparent 65%),
+        radial-gradient(700px 260px at 80% 0%, rgba(155,92,255,.18), transparent 62%),
+        radial-gradient(520px 240px at 70% 90%, rgba(255,183,3,.10), transparent 62%);
+      pointer-events:none;
+    }
+    @media (max-width: 860px){
+      .hero{ grid-template-columns: 1fr; }
+    }
+    .hero__left{ position:relative; z-index:1; }
+    .hero__right{ position:relative; z-index:1; }
+
+    .meta{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top: 10px;
+    }
+    .pill{
+      display:flex;
+      flex-direction:column;
+      gap:4px;
+      padding: 10px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+      min-width: 150px;
+    }
+    .pill .k{
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing:.26px;
+      text-transform: uppercase;
+    }
+    .pill .v{
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing:.2px;
+    }
+
+    .hero h1{
+      margin: 6px 0 0;
+      font-family: var(--font2);
+      font-size: 20px;
+      letter-spacing:.2px;
+      line-height: 1.15;
+    }
+    .hero h1 .accent{
+      background: linear-gradient(90deg, var(--c3), var(--c1));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      font-weight: 900;
+    }
+    .hero p{
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-weight: 700;
+      line-height: 1.35;
+      max-width: 54ch;
+    }
+
+    /* Signal live card */
+    .flight{
+      padding: 12px;
+      border-radius: var(--r);
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+      position:relative;
+      overflow:hidden;
+      min-height: 170px;
+    }
+    .flight__top{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom: 8px;
+    }
+    .flight__label{
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing:.26px;
+      text-transform: uppercase;
+    }
+    .flight__value{
+      font-family: var(--font2);
+      font-weight: 900;
+      letter-spacing:.2px;
+      font-size: 18px;
+    }
+    .flight__value span{
+      background: linear-gradient(90deg, var(--c3), var(--c1));
+      -webkit-background-clip:text;
+      background-clip:text;
+      color:transparent;
+    }
+    canvas#flightCanvas{
+      width:100%;
+      height: 118px;
+      display:block;
+      border-radius: 14px;
+      background:
+        radial-gradient(300px 120px at 20% 30%, rgba(98,246,255,.10), transparent 55%),
+        radial-gradient(340px 150px at 80% 0%, rgba(155,92,255,.10), transparent 55%),
+        linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.01));
+      border: 1px solid rgba(255,255,255,.10);
+    }
+    .flight__hint{
+      margin-top: 8px;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 12px;
+      line-height:1.25;
+    }
+
+    /* Panels */
+    .panel{
+      display:none;
+      padding: 14px;
+    }
+    .panel.active{ display:block; }
+
+    .panel__head{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+      margin-bottom: 12px;
+    }
+    .panel__head h2{
+      margin:0;
+      font-family: var(--font2);
+      font-size: 16px;
+      letter-spacing:.2px;
+    }
+    .panel__head p{
+      margin:6px 0 0;
+      color: var(--muted);
+      font-weight:700;
+      line-height:1.35;
+      max-width: 62ch;
+    }
+
+    /* Buttons */
+    .btn{
+      border:1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.06);
+      color: var(--txt);
+      border-radius: 16px;
+      padding: 12px 14px;
+      font-weight: 900;
+      letter-spacing:.14px;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .12s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+      min-width: 190px;
+      position:relative;
+      overflow:hidden;
+    }
+    .btn:hover{ transform: translateY(-1px); background: rgba(255,255,255,.10); }
+    .btn:active{ transform: translateY(0); }
+    .btn.primary{
+      border-color: rgba(98,246,255,.26);
+      background: linear-gradient(90deg, rgba(98,246,255,.16), rgba(155,92,255,.14));
+      box-shadow: 0 0 0 5px rgba(98,246,255,.10);
+    }
+    .btn.danger{
+      border-color: rgba(255,61,113,.26);
+      background: linear-gradient(90deg, rgba(255,61,113,.18), rgba(155,92,255,.12));
+      box-shadow: 0 0 0 5px rgba(255,61,113,.10);
+    }
+    .btn.ghost{
+      background: rgba(0,0,0,.16);
+    }
+    .btn .spinner{
+      width:16px;height:16px;border-radius:999px;
+      border:2px solid rgba(255,255,255,.22);
+      border-top-color: var(--c1);
+      display:none;
+      animation: spin .8s linear infinite;
+    }
+    .btn.loading .spinner{ display:inline-block; }
+    .btn.loading{ pointer-events:none; opacity:.92; }
+    @keyframes spin { to{ transform: rotate(360deg); } }
+
+    /* Signal result */
+    .result{
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: var(--r);
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+      position:relative;
+      overflow:hidden;
+    }
+    .result::before{
+      content:"";
+      position:absolute;
+      inset:-1px;
+      background:
+        radial-gradient(600px 220px at 10% 0%, rgba(98,246,255,.08), transparent 60%),
+        radial-gradient(600px 220px at 90% 0%, rgba(155,92,255,.08), transparent 60%);
+      pointer-events:none;
+    }
+    .result .k{
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing:.26px;
+      text-transform: uppercase;
+      position:relative;
+    }
+    .result .v{
+      font-family: var(--font2);
+      font-size: 46px;
+      font-weight: 900;
+      letter-spacing:.3px;
+      margin-top: 6px;
+      position:relative;
+    }
+    .result .v span{
+      background: linear-gradient(90deg, var(--c3), var(--c1));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .result .sub{
+      margin-top: 6px;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 12px;
+      line-height: 1.25;
+      position:relative;
+    }
+
+    /* History */
+    .history{
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: var(--r);
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+    }
+    .history__head{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .history__head b{
+      font-family: var(--font2);
+      letter-spacing:.2px;
+    }
+    .list{
+      margin-top: 10px;
+      display:grid;
+      gap:8px;
+    }
+    .item{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding: 10px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+    }
+    .item small{
+      color: var(--muted);
+      font-weight: 800;
+      letter-spacing:.2px;
+    }
+    .item b{
+      font-family: var(--font2);
+      letter-spacing:.2px;
+    }
+
+    /* Status grid */
+    .stats{
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap:10px;
+      margin-top: 10px;
+    }
+    @media (max-width: 720px){
+      .stats{ grid-template-columns: 1fr; }
+      .btn{ min-width: 100%; }
+    }
+    .stat{
+      padding: 12px;
+      border-radius: var(--r);
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+    }
+    .stat .k{
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing:.26px;
+      text-transform: uppercase;
+    }
+    .stat .v{
+      margin-top: 6px;
+      font-family: var(--font2);
+      font-weight: 900;
+      letter-spacing:.2px;
+      font-size: 18px;
+    }
+    .subrow{
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: var(--r);
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.18);
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+    .subrow .k{
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing:.26px;
+      text-transform: uppercase;
+    }
+    .subrow .v{
+      font-weight: 900;
+      letter-spacing:.2px;
+    }
+    .tag{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      font-weight: 900;
+      letter-spacing:.14px;
+    }
+    .tag .dot{ width:9px; height:9px; }
+
+    /* Support / Debug */
+    .row{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top: 12px;
+    }
+    .input{
+      flex: 1 1 240px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.22);
+      color: var(--txt);
+      outline:none;
+      font-weight: 800;
+      letter-spacing:.12px;
+    }
+    .input:focus{
+      border-color: rgba(98,246,255,.55);
+      box-shadow: 0 0 0 5px rgba(98,246,255,.10);
+    }
+    .muted{
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 12px;
+      line-height: 1.35;
+      margin-top: 10px;
+    }
+    .link{
+      color: var(--c1);
+      text-decoration:none;
+      font-weight:900;
+    }
+    .link:hover{ text-decoration: underline; }
+
+    /* Dock nav */
+    .dock{
+      position:fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(10px + env(safe-area-inset-bottom));
+      height: var(--dockH);
+      border-radius: 22px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.42);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 18px 60px rgba(0,0,0,.55);
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 8px;
+      z-index: 50;
+      max-width: 980px;
+      margin: 0 auto;
+    }
+    @media (min-width: 1040px){
+      .dock{ left:50%; right:auto; width: 980px; transform: translateX(-50%); }
+    }
+    .tab{
+      border:none;
+      border-radius: 18px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 900;
+      letter-spacing:.12px;
+      cursor:pointer;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:6px;
+      transition: background .2s ease, color .2s ease, transform .12s ease;
+      user-select:none;
+      position:relative;
+      overflow:hidden;
+    }
+    .tab:hover{ transform: translateY(-1px); }
+    .tab.active{
+      color: var(--txt);
+      background: linear-gradient(90deg, rgba(98,246,255,.16), rgba(155,92,255,.14));
+      border: 1px solid rgba(98,246,255,.22);
+      box-shadow: 0 0 0 5px rgba(98,246,255,.08);
+    }
+    .tab .ico{
+      font-size: 18px;
+      line-height: 1;
+    }
+    .tab .lbl{
+      font-size: 11px;
+      line-height: 1;
+    }
+
+    /* Toast */
+    .toast{
+      position:fixed;
+      left: 50%;
+      bottom: calc(var(--dockH) + 18px + env(safe-area-inset-bottom));
+      transform: translateX(-50%) translateY(12px);
+      width: min(560px, calc(100% - 24px));
+      opacity: 0;
+      pointer-events:none;
+      transition: opacity .18s ease, transform .18s ease;
+      z-index: 80;
+    }
+    .toast.on{
+      opacity:1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events:auto;
+    }
+    .toast__in{
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(0,0,0,.58);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 20px 70px rgba(0,0,0,.65);
+      padding: 12px 14px;
+    }
+    .toast__t{
+      font-weight: 900;
+      letter-spacing:.14px;
+      font-size: 13px;
+    }
+    .toast__m{
+      margin-top: 6px;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    /* Motion safety */
+    @media (prefers-reduced-motion: reduce){
+      .chip,.btn,.tab{ transition:none !important; }
+      .btn:hover,.chip:hover,.tab:hover{ transform:none !important; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="bg" aria-hidden="true">
+    <canvas class="bg__stars" id="stars"></canvas>
+    <div class="bg__grid"></div>
+    <div class="bg__noise"></div>
+  </div>
+
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <div class="logo">
+          <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M56 26c-7 0-14 2-20 6l-4 2-6-6c-1-1-3-1-4 0l-2 2 7 7-2 4c-4 6-6 13-6 20 0 1 1 2 2 2 7 0 14-2 20-6l4-2 7 7 2-2c1-1 1-3 0-4l-6-6 2-4c4-6 6-13 6-20 0-1-1-2-2-2zM28 50c-4 2-8 3-12 4 1-4 2-8 4-12l4 4 4 4z" fill="currentColor"/>
+            <circle cx="44" cy="30" r="4" fill="currentColor" opacity=".9"/>
+          </svg>
+        </div>
+        <div class="brand__t">
+          <b>Lucky Jet</b>
+          <span>Signals Mini App • Web3 HUD</span>
+        </div>
+      </div>
+
+      <div class="top__right">
+        <button class="chip" id="themeBtn" type="button">
+          <span class="dot"></span>
+          <span id="themeTxt">NEO</span>
+        </button>
+
+        <button class="chip" id="promoCopy" type="button" title="Скопировать промокод">
+          <small>PROMO</small> <b id="promo">JET500</b>
+        </button>
+
+        <a class="chip" id="openSite" href="/?ref=JET500" rel="noreferrer">
+          <span>Сайт</span>
+        </a>
+      </div>
+    </header>
+
+    <section class="hero glass gstroke">
+      <div class="hero__left">
+        <h1>
+          Сигнал на следующий раунд —
+          <span class="accent">быстро, красиво, без лишнего.</span>
+        </h1>
+        <p>
+          Нажми “Получить сигнал” и получишь целевой коэффициент.
+          Внутри Telegram — ID подхватывается автоматически.
+        </p>
+
+        <div class="meta">
+          <div class="pill">
+            <div class="k">User ID</div>
+            <div class="v" id="userId">—</div>
+          </div>
+          <div class="pill">
+            <div class="k">Статус</div>
+            <div class="v" id="statusShort">…</div>
+          </div>
+          <div class="pill">
+            <div class="k">Осталось</div>
+            <div class="v" id="remainingShort">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero__right">
+        <div class="flight">
+          <div class="flight__top">
+            <div class="flight__label">Сигнал / Анимация</div>
+            <div class="flight__value" id="flightValue"><span>—</span></div>
+          </div>
+          <canvas id="flightCanvas"></canvas>
+          <div class="flight__hint" id="flightHint">
+            Готов к запуску. Открой из Telegram для авто‑ID.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SIGNAL -->
+    <section class="panel glass glass--soft gstroke active" id="panel-signal">
+      <div class="panel__head">
+        <div>
+          <h2>🎯 Сигнал</h2>
+          <p>Сгенерируем цель. Анимация покажет “взлёт → рост → crash”.</p>
+        </div>
+        <button class="btn primary" id="btnSignal" type="button">
+          <span>Получить сигнал</span>
+          <span class="spinner" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div class="result">
+        <div class="k">Твой сигнал</div>
+        <div class="v" id="signalText"><span>—</span></div>
+        <div class="sub" id="signalSub">Нажми кнопку, чтобы получить коэффициент.</div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn ghost" id="copySignal" type="button" style="min-width:190px">Скопировать</button>
+          <button class="btn ghost" id="refreshAfterSignal" type="button" style="min-width:190px">Обновить статус</button>
+        </div>
+      </div>
+
+      <div class="history">
+        <div class="history__head">
+          <b>История</b>
+          <button class="btn ghost" id="clearHistory" type="button" style="min-width:auto;padding:10px 12px;border-radius:14px">Очистить</button>
+        </div>
+        <div class="list" id="historyList"></div>
+      </div>
+    </section>
+
+    <!-- STATUS -->
+    <section class="panel glass glass--soft gstroke" id="panel-status">
+      <div class="panel__head">
+        <div>
+          <h2>📊 Статус</h2>
+          <p>Лимит обновляется ежедневно. Подписка даёт безлимит.</p>
+        </div>
+        <button class="btn primary" id="btnStatus" type="button">
+          <span>Обновить</span>
+          <span class="spinner" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="k">Лимит</div>
+          <div class="v" id="stLimit">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Использовано</div>
+          <div class="v" id="stUsed">—</div>
+        </div>
+        <div class="stat">
+          <div class="k">Осталось</div>
+          <div class="v" id="stRemaining">—</div>
+        </div>
+      </div>
+
+      <div class="subrow">
+        <div>
+          <div class="k">Подписка</div>
+          <div class="v" id="stSub">—</div>
+        </div>
+        <div class="tag" id="subTag">
+          <span class="dot"></span>
+          <span id="subTagText">…</span>
+        </div>
+      </div>
+
+      <div class="muted" id="statusMeta">—</div>
+    </section>
+
+    <!-- SUBSCRIPTION -->
+    <section class="panel glass glass--soft gstroke" id="panel-sub">
+      <div class="panel__head">
+        <div>
+          <h2>⭐ Подписка</h2>
+          <p>С активной подпиской сигналы становятся безлимитными.</p>
+        </div>
+      </div>
+
+      <div class="result" style="margin-top:0">
+        <div class="k">Что даёт</div>
+        <div class="sub" style="font-size:13px">
+          • ∞ сигналы без лимита<br>
+          • приоритетная поддержка<br>
+          • доступ к Mini App в один тап
+        </div>
+      </div>
+
+      <div class="row">
+        <a class="btn primary" id="goSupport" href="#support" style="text-decoration:none">Открыть поддержку</a>
+        <a class="btn ghost" id="goSite2" href="/?ref=JET500" rel="noreferrer" style="text-decoration:none">Открыть сайт</a>
+      </div>
+
+      <div class="muted">
+        Обычно подписку активирует админ/поддержка. Если нужно — напиши, подключим.
+      </div>
+    </section>
+
+    <!-- SUPPORT / DEBUG -->
+    <section class="panel glass glass--soft gstroke" id="panel-support">
+      <div class="panel__head">
+        <div>
+          <h2 id="support">🆘 Поддержка</h2>
+          <p>Если что-то не работает — напиши, поможем. (Контакт подтянется из backend).</p>
+        </div>
+      </div>
+
+      <div class="result" style="margin-top:0">
+        <div class="k">Контакт</div>
+        <div class="sub" style="font-size:13px">
+          <a class="link" id="supportLink" href="#" target="_blank" rel="noreferrer">—</a>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" id="btnSupport" type="button">Написать</button>
+          <button class="btn ghost" id="copyUserId" type="button">Скопировать ID</button>
+        </div>
+      </div>
+
+      <div class="result" style="margin-top:12px">
+        <div class="k">Тест вне Telegram</div>
+        <div class="sub">Если ты открыл это не из TG — введи <b>user_id</b> вручную.</div>
+        <div class="row">
+          <input class="input" id="manualId" inputmode="numeric" placeholder="Telegram user_id (например 123456789)" />
+          <button class="btn primary" id="applyId" type="button">Применить</button>
+        </div>
+        <div class="muted" id="debugInfo"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Dock -->
+  <nav class="dock" aria-label="Навигация">
+    <button class="tab active" data-tab="signal" type="button">
+      <div class="ico">🎯</div><div class="lbl">Сигнал</div>
+    </button>
+    <button class="tab" data-tab="status" type="button">
+      <div class="ico">📊</div><div class="lbl">Статус</div>
+    </button>
+    <button class="tab" data-tab="sub" type="button">
+      <div class="ico">⭐</div><div class="lbl">Подписка</div>
+    </button>
+    <button class="tab" data-tab="support" type="button">
+      <div class="ico">🆘</div><div class="lbl">Поддержка</div>
+    </button>
+  </nav>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true">
+    <div class="toast__in">
+      <div class="toast__t" id="toastT">—</div>
+      <div class="toast__m" id="toastM">—</div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =======================
+         CONFIG
+      ======================= */
+      const PROMOCODE = 'JET500';
+      const API_BASE = '/api';
+      const LS = {
+        userId: 'lj_webapp_user_id',
+        theme: 'lj_webapp_theme',
+        history: 'lj_webapp_history',
+        lastSignal: 'lj_webapp_last_signal'
+      };
+
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+      /* =======================
+         DOM HELPERS
+      ======================= */
+      const $ = (id) => document.getElementById(id);
+      const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+      const toastEl = $('toast');
+      let toastTimer = null;
+
+      function showToast(title, msg){
+        $('toastT').textContent = title;
+        $('toastM').textContent = msg;
+        toastEl.classList.add('on');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('on'), 3200);
+      }
+
+      function haptic(type='light'){
+        try{
+          if(!tg || !tg.HapticFeedback) return;
+          if(type === 'success') tg.HapticFeedback.notificationOccurred('success');
+          else if(type === 'error') tg.HapticFeedback.notificationOccurred('error');
+          else tg.HapticFeedback.impactOccurred(type);
+        }catch{}
+      }
+
+      async function copyText(text, okMsg='Скопировано'){
+        try{
+          await navigator.clipboard.writeText(String(text));
+          haptic('success');
+          showToast('Готово', okMsg);
+        }catch{
+          haptic('error');
+          showToast('Ошибка', 'Не удалось скопировать');
+        }
+      }
+
+      function setTheme(name){
+        const html = document.documentElement;
+        html.setAttribute('data-theme', name);
+        try{ localStorage.setItem(LS.theme, name); }catch{}
+        $('themeTxt').textContent = name.toUpperCase();
+      }
+
+      function getTheme(){
+        try{ return localStorage.getItem(LS.theme) || 'neo'; }catch{ return 'neo'; }
+      }
+
+      /* =======================
+         TELEGRAM INIT
+      ======================= */
+      function getTgUserId(){
+        try{
+          const id = tg?.initDataUnsafe?.user?.id;
+          return id ? String(id) : null;
+        }catch{ return null; }
+      }
+
+      function tgInit(){
+        if(!tg) return;
+        try{
+          tg.ready();
+          tg.expand();
+          // keep dark-ish header
+          tg.setHeaderColor && tg.setHeaderColor('#070A12');
+          tg.setBackgroundColor && tg.setBackgroundColor('#070A12');
+        }catch{}
+      }
+
+      /* =======================
+         API
+      ======================= */
+      async function api(method, path, body, timeoutMs=9000){
+        const controller = new AbortController();
+        const t = setTimeout(() => controller.abort(), timeoutMs);
+
+        let res;
+        try{
+          res = await fetch(path, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: body ? JSON.stringify(body) : undefined,
+            signal: controller.signal
+          });
+        } catch (e){
+          clearTimeout(t);
+          return { ok:false, status:0, data:{ error:String(e)} };
+        }
+        clearTimeout(t);
+
+        let data = null;
+        try{ data = await res.json(); }
+        catch{
+          try{ data = await res.text(); }
+          catch{ data = null; }
+        }
+        return { ok: res.ok, status: res.status, data };
+      }
+
+      /* =======================
+         STATE
+      ======================= */
+      let userId = null;
+      let supportContact = '';
+      let lastSignal = null; // number
+      let isAnimating = false;
+
+      function loadHistory(){
+        try{
+          const raw = localStorage.getItem(LS.history);
+          const arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr : [];
+        }catch{ return []; }
+      }
+      function saveHistory(arr){
+        try{ localStorage.setItem(LS.history, JSON.stringify(arr.slice(0, 12))); }catch{}
+      }
+      function addHistory(x){
+        const now = new Date();
+        const item = { x: Number(x), t: now.toISOString() };
+        const arr = loadHistory();
+        arr.unshift(item);
+        saveHistory(arr);
+        renderHistory();
+      }
+
+      function renderHistory(){
+        const list = $('historyList');
+        const arr = loadHistory();
+        if(!arr.length){
+          list.innerHTML = `<div class="item"><small>История пуста</small><b>—</b></div>`;
+          return;
+        }
+        list.innerHTML = arr.slice(0, 8).map(it => {
+          const t = new Date(it.t);
+          const hh = String(t.getHours()).padStart(2,'0');
+          const mm = String(t.getMinutes()).padStart(2,'0');
+          const x = Number(it.x);
+          const nice = Number.isFinite(x) ? x.toFixed(2).replace(/\.00$/,'') : String(it.x);
+          return `
+            <div class="item">
+              <small>${hh}:${mm}</small>
+              <b>x${nice}</b>
+            </div>`;
+        }).join('');
+      }
+
+      function setUser(id){
+        userId = id ? String(id) : null;
+        $('userId').textContent = userId || '—';
+        try{ localStorage.setItem(LS.userId, userId || ''); }catch{}
+      }
+
+      function getStoredUser(){
+        try{
+          const v = localStorage.getItem(LS.userId);
+          return v && v.trim() ? v.trim() : null;
+        }catch{ return null; }
+      }
+
+      function setSignalUI(mult){
+        const x = Number(mult);
+        const nice = Number.isFinite(x) ? x.toFixed(2).replace(/\.00$/,'') : String(mult);
+        $('signalText').innerHTML = `<span>x${nice}</span>`;
+        $('flightValue').innerHTML = `<span>x${nice}</span>`;
+        $('signalSub').textContent = 'Сигнал получен. Играй аккуратно и не жадничай.';
+        $('flightHint').textContent = 'Готово. Это цель для раунда.';
+        lastSignal = Number.isFinite(x) ? x : null;
+        try{ localStorage.setItem(LS.lastSignal, String(nice)); }catch{}
+      }
+
+      function setIdleSignalUI(){
+        $('signalText').innerHTML = `<span>—</span>`;
+        $('flightValue').innerHTML = `<span>—</span>`;
+        $('signalSub').textContent = 'Нажми кнопку, чтобы получить коэффициент.';
+        $('flightHint').textContent = tg ? 'Открыто из Telegram. ID подхватился автоматически.' : 'Открой из Telegram для авто‑ID или введи ID вручную.';
+      }
+
+      /* =======================
+         REGISTRATION
+      ======================= */
+      async function ensureRegistered(){
+        if(!userId) return;
+        // backend ожидает payload/ref/start/admin_id, мы шлём payload
+        await api('POST', `${API_BASE}/bot/signal/${encodeURIComponent(userId)}`, { payload: PROMOCODE });
+      }
+
+      /* =======================
+         STATUS
+      ======================= */
+      function setShortStatusFromData(st){
+        const active = !!st?.subscription?.active;
+        $('statusShort').textContent = active ? 'VIP' : 'Free';
+
+        const rem = st?.remaining;
+        $('remainingShort').textContent = active ? '∞' : (rem === null || rem === undefined ? '—' : String(rem));
+      }
+
+      async function refreshStatus(){
+        if(!userId){
+          showToast('Нужен ID', 'Открой из Telegram или введи user_id вручную.');
+          haptic('error');
+          return null;
+        }
+        const r = await api('GET', `${API_BASE}/bot/signal_status/${encodeURIComponent(userId)}`);
+        if(!r.ok){
+          showToast('Ошибка', r.status ? `Не удалось получить статус (HTTP ${r.status})` : 'Нет соединения с сервером.');
+          haptic('error');
+          return null;
+        }
+
+        const st = r.data;
+
+        $('stLimit').textContent = st?.limit ?? '—';
+        $('stUsed').textContent = st?.used ?? '—';
+        const remaining = st?.remaining;
+        $('stRemaining').textContent = (remaining === null || remaining === undefined) ? '∞' : remaining;
+
+        const subActive = !!st?.subscription?.active;
+        const plan = st?.subscription?.plan || (subActive ? 'VIP' : '—');
+        const endAt = st?.subscription?.end_at;
+        $('stSub').textContent = subActive ? `${plan}${endAt ? ` • до ${new Date(endAt).toLocaleString()}` : ''}` : 'Нет';
+
+        $('subTagText').textContent = subActive ? 'SUB ACTIVE' : 'FREE MODE';
+        $('subTagText').style.color = subActive ? 'var(--ok)' : 'var(--muted)';
+
+        supportContact = (st?.support || '').trim();
+        setSupportLink(supportContact);
+
+        $('statusMeta').textContent = `admin_id: ${st?.admin_id ?? '—'} • user_id: ${st?.user_id ?? userId}`;
+
+        setShortStatusFromData(st);
+        return st;
+      }
+
+      function setSupportLink(contact){
+        const el = $('supportLink');
+        const btn = $('btnSupport');
+
+        if(!contact){
+          el.textContent = '—';
+          el.href = '#';
+          btn.disabled = true;
+          btn.classList.add('danger');
+          btn.classList.remove('primary');
+          return;
+        }
+
+        // normalize @user
+        const c = contact.startsWith('@') ? contact.slice(1) : contact;
+        el.textContent = contact;
+        el.href = `https://t.me/${encodeURIComponent(c)}`;
+
+        btn.disabled = false;
+        btn.classList.add('primary');
+        btn.classList.remove('danger');
+      }
+
+      /* =======================
+         SIGNAL
+      ======================= */
+      async function getSignal(){
+        if(!userId){
+          showToast('Нужен ID', 'Открой из Telegram или введи user_id вручную.');
+          haptic('error');
+          return;
+        }
+        if(isAnimating) return;
+
+        const btn = $('btnSignal');
+        btn.classList.add('loading');
+
+        $('flightHint').textContent = 'Получаем сигнал…';
+        $('signalSub').textContent = 'Запрос ушёл. Добываем цель…';
+        $('flightValue').innerHTML = `<span>…</span>`;
+        $('signalText').innerHTML = `<span>…</span>`;
+
+        const r = await api('GET', `${API_BASE}/bot/signal/${encodeURIComponent(userId)}`);
+        btn.classList.remove('loading');
+
+        if(!r.ok){
+          if(r.status === 403){
+            showToast('Лимит', 'На сегодня сигналы закончились.');
+            $('flightHint').textContent = 'Лимит исчерпан.';
+            $('signalSub').textContent = 'Лимит исчерпан. Попробуй завтра или активируй подписку.';
+            haptic('error');
+          } else if(r.status === 400){
+            showToast('Сигнал уже был', 'Подожди следующий раунд.');
+            $('flightHint').textContent = 'Сигнал уже получен на этот раунд.';
+            $('signalSub').textContent = 'Подожди следующий раунд и попробуй снова.';
+            haptic('error');
+          } else {
+            showToast('Ошибка', r.status ? `HTTP ${r.status}` : 'Нет соединения с сервером.');
+            $('flightHint').textContent = 'Ошибка получения.';
+            $('signalSub').textContent = 'Не удалось получить сигнал. Проверь соединение.';
+            haptic('error');
+          }
+          return;
+        }
+
+        const item = Array.isArray(r.data) ? r.data[0] : r.data;
+        const x = Number(item?.multiplier);
+        if(!Number.isFinite(x)){
+          showToast('Ошибка', 'Сервер вернул некорректный сигнал.');
+          haptic('error');
+          return;
+        }
+
+        setSignalUI(x);
+        addHistory(x);
+        haptic('success');
+
+        // animation
+        animateFlight(x);
+
+        // update status async (best effort)
+        refreshStatus();
+      }
+
+      /* =======================
+         NAV
+      ======================= */
+      function activateTab(name){
+        document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+        document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === `panel-${name}`));
+        haptic('light');
+      }
+
+      /* =======================
+         STARFIELD BACKGROUND
+      ======================= */
+      function startStars(){
+        const canvas = $('stars');
+        const ctx = canvas.getContext('2d', { alpha: true });
+
+        let w = 0, h = 0, dpr = 1;
+        let stars = [];
+
+        function resize(){
+          dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+          w = canvas.clientWidth = window.innerWidth;
+          h = canvas.clientHeight = window.innerHeight;
+          canvas.width = Math.floor(w * dpr);
+          canvas.height = Math.floor(h * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const count = Math.floor((w * h) / 12000);
+          stars = new Array(count).fill(0).map(() => ({
+            x: Math.random() * w,
+            y: Math.random() * h,
+            r: Math.random() * 1.4 + 0.2,
+            a: Math.random() * 0.65 + 0.15,
+            vx: (Math.random() - 0.5) * 0.06,
+            vy: (Math.random() - 0.5) * 0.06
+          }));
+        }
+
+        let t0 = performance.now();
+        function tick(t){
+          const dt = Math.min(32, t - t0);
+          t0 = t;
+
+          ctx.clearRect(0,0,w,h);
+
+          // subtle gradient fog
+          const g = ctx.createRadialGradient(w*0.2, h*0.1, 10, w*0.2, h*0.1, Math.max(w,h));
+          g.addColorStop(0, 'rgba(98,246,255,.05)');
+          g.addColorStop(0.4, 'rgba(155,92,255,.04)');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(0,0,w,h);
+
+          for(const s of stars){
+            s.x += s.vx * dt;
+            s.y += s.vy * dt;
+            if(s.x < -10) s.x = w + 10;
+            if(s.x > w + 10) s.x = -10;
+            if(s.y < -10) s.y = h + 10;
+            if(s.y > h + 10) s.y = -10;
+
+            ctx.beginPath();
+            ctx.fillStyle = `rgba(255,255,255,${s.a})`;
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+            ctx.fill();
+          }
+
+          requestAnimationFrame(tick);
+        }
+
+        window.addEventListener('resize', resize, { passive: true });
+        resize();
+        requestAnimationFrame(tick);
+      }
+
+      /* =======================
+         FLIGHT / CRASH ANIMATION (Canvas)
+      ======================= */
+      const flight = {
+        canvas: null,
+        ctx: null,
+        w: 0, h: 0, dpr: 1,
+        particles: [],
+        raf: 0
+      };
+
+      function setupFlightCanvas(){
+        flight.canvas = $('flightCanvas');
+        flight.ctx = flight.canvas.getContext('2d');
+
+        const resize = () => {
+          const rect = flight.canvas.getBoundingClientRect();
+          flight.dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+          flight.w = rect.width;
+          flight.h = rect.height;
+          flight.canvas.width = Math.floor(rect.width * flight.dpr);
+          flight.canvas.height = Math.floor(rect.height * flight.dpr);
+          flight.ctx.setTransform(flight.dpr,0,0,flight.dpr,0,0);
+        };
+
+        window.addEventListener('resize', resize, { passive:true });
+        resize();
+
+        // idle line
+        drawIdle();
+      }
+
+      function drawIdle(){
+        if(!flight.ctx) return;
+        const ctx = flight.ctx;
+        const w = flight.w, h = flight.h;
+        ctx.clearRect(0,0,w,h);
+
+        // baseline glow curve
+        ctx.save();
+        ctx.globalAlpha = 0.95;
+
+        const grad = ctx.createLinearGradient(0,0,w,h);
+        grad.addColorStop(0, 'rgba(98,246,255,.55)');
+        grad.addColorStop(0.5, 'rgba(155,92,255,.50)');
+        grad.addColorStop(1, 'rgba(255,183,3,.35)');
+
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = grad;
+        ctx.shadowColor = 'rgba(98,246,255,.35)';
+        ctx.shadowBlur = 14;
+
+        ctx.beginPath();
+        ctx.moveTo(w*0.08, h*0.74);
+        ctx.quadraticCurveTo(w*0.42, h*0.50, w*0.92, h*0.32);
+        ctx.stroke();
+
+        // small “jet” dot
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = 'rgba(255,255,255,.90)';
+        ctx.beginPath();
+        ctx.arc(w*0.12, h*0.70, 3.2, 0, Math.PI*2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function animateFlight(targetX){
+        if(!flight.ctx) return;
+        cancelAnimationFrame(flight.raf);
+        isAnimating = true;
+
+        const ctx = flight.ctx;
+        const w = flight.w, h = flight.h;
+
+        // animation params
+        const duration = 2100;       // flight duration
+        const crashExtra = 900;      // particles fade
+        const start = performance.now();
+        const end = start + duration;
+        const end2 = end + crashExtra;
+
+        flight.particles = [];
+
+        function spawnExplosion(x, y){
+          const n = 42;
+          for(let i=0;i<n;i++){
+            const a = Math.random() * Math.PI * 2;
+            const sp = 0.8 + Math.random() * 2.6;
+            flight.particles.push({
+              x, y,
+              vx: Math.cos(a) * sp,
+              vy: Math.sin(a) * sp,
+              r: 1.0 + Math.random() * 2.8,
+              life: 1.0,
+              hue: Math.random() < 0.5 ? 'rgba(98,246,255,' : (Math.random()<0.5 ? 'rgba(155,92,255,' : 'rgba(255,183,3,')
+            });
+          }
+        }
+
+        function draw(t){
+          const now = t;
+          ctx.clearRect(0,0,w,h);
+
+          // nice glow background
+          const fog = ctx.createRadialGradient(w*0.3, h*0.25, 10, w*0.4, h*0.3, w);
+          fog.addColorStop(0, 'rgba(98,246,255,.08)');
+          fog.addColorStop(0.55, 'rgba(155,92,255,.06)');
+          fog.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = fog;
+          ctx.fillRect(0,0,w,h);
+
+          const p = Math.min(1, Math.max(0, (now - start) / duration));
+          const ease = (x) => 1 - Math.pow(1-x, 3);
+
+          // path curve
+          const x0 = w*0.08, y0 = h*0.76;
+          const x3 = w*0.92, y3 = h*0.26;
+
+          const cx1 = w*0.34, cy1 = h*0.70;
+          const cx2 = w*0.62, cy2 = h*0.20;
+
+          function bezier(t){
+            const u = 1-t;
+            const x = u*u*u*x0 + 3*u*u*t*cx1 + 3*u*t*t*cx2 + t*t*t*x3;
+            const y = u*u*u*y0 + 3*u*u*t*cy1 + 3*u*t*t*cy2 + t*t*t*y3;
+            return {x,y};
+          }
+
+          const pe = ease(p);
+          const pos = bezier(pe);
+
+          // draw curve (progress)
+          const grad = ctx.createLinearGradient(0,0,w,h);
+          grad.addColorStop(0, 'rgba(98,246,255,.65)');
+          grad.addColorStop(0.55, 'rgba(155,92,255,.55)');
+          grad.addColorStop(1, 'rgba(255,183,3,.40)');
+
+          ctx.save();
+          ctx.lineWidth = 3.4;
+          ctx.strokeStyle = grad;
+          ctx.shadowColor = 'rgba(98,246,255,.35)';
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.moveTo(x0,y0);
+
+          const steps = 40;
+          for(let i=1;i<=steps;i++){
+            const tt = (pe * i) / steps;
+            const pt = bezier(tt);
+            ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke();
+          ctx.restore();
+
+          // multiplier indicator growth
+          const shown = 1 + (Math.max(0.05, targetX) - 1) * pe;
+          const nice = shown.toFixed(2).replace(/\.00$/,'');
+          $('flightValue').innerHTML = `<span>x${nice}</span>`;
+
+          // draw jet (small triangle)
+          ctx.save();
+          ctx.translate(pos.x, pos.y);
+
+          // direction based on derivative
+          const eps = 0.001;
+          const p2 = bezier(Math.min(1, pe + eps));
+          const ang = Math.atan2(p2.y - pos.y, p2.x - pos.x);
+
+          ctx.rotate(ang);
+          ctx.shadowColor = 'rgba(255,255,255,.45)';
+          ctx.shadowBlur = 18;
+
+          // jet body
+          ctx.fillStyle = 'rgba(255,255,255,.92)';
+          ctx.beginPath();
+          ctx.moveTo(10, 0);
+          ctx.lineTo(-8, -5);
+          ctx.lineTo(-4, 0);
+          ctx.lineTo(-8, 5);
+          ctx.closePath();
+          ctx.fill();
+
+          // trail glow
+          const tr = ctx.createLinearGradient(-26,0,0,0);
+          tr.addColorStop(0,'rgba(98,246,255,0)');
+          tr.addColorStop(1,'rgba(98,246,255,.35)');
+          ctx.strokeStyle = tr;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-26,0);
+          ctx.lineTo(-8,0);
+          ctx.stroke();
+
+          ctx.restore();
+
+          // crash moment
+          if(now >= end && flight.particles.length === 0){
+            spawnExplosion(pos.x, pos.y);
+            $('flightHint').textContent = 'CRASH 💥';
+            haptic('light');
+          }
+
+          // particles
+          if(flight.particles.length){
+            for(const prt of flight.particles){
+              prt.x += prt.vx;
+              prt.y += prt.vy;
+              prt.vx *= 0.985;
+              prt.vy *= 0.985;
+              prt.life -= 0.018;
+
+              const a = Math.max(0, prt.life);
+              ctx.beginPath();
+              ctx.fillStyle = prt.hue + (0.12 + a*0.7) + ')';
+              ctx.shadowColor = prt.hue + (0.25 + a*0.65) + ')';
+              ctx.shadowBlur = 16;
+              ctx.arc(prt.x, prt.y, prt.r, 0, Math.PI*2);
+              ctx.fill();
+            }
+            flight.particles = flight.particles.filter(p => p.life > 0.02);
+          }
+
+          if(now < end2){
+            flight.raf = requestAnimationFrame(draw);
+          } else {
+            // finalize
+            isAnimating = false;
+            // set exact target
+            const niceFinal = Number(targetX).toFixed(2).replace(/\.00$/,'');
+            $('flightValue').innerHTML = `<span>x${niceFinal}</span>`;
+            $('flightHint').textContent = 'Готово. Это цель для раунда.';
+            drawIdle();
+          }
+        }
+
+        flight.raf = requestAnimationFrame(draw);
+      }
+
+      /* =======================
+         INIT UI
+      ======================= */
+      function bindUI(){
+        $('promo').textContent = PROMOCODE;
+
+        // theme
+        setTheme(getTheme());
+        $('themeBtn').addEventListener('click', () => {
+          const cur = getTheme();
+          const next = cur === 'neo' ? 'deep' : 'neo';
+          setTheme(next);
+          haptic('light');
+        });
+
+        $('promoCopy').addEventListener('click', () => copyText(PROMOCODE, 'Промокод JET500 скопирован'));
+
+        $('btnSignal').addEventListener('click', getSignal);
+        $('btnStatus').addEventListener('click', async () => {
+          const b = $('btnStatus');
+          b.classList.add('loading');
+          await refreshStatus();
+          b.classList.remove('loading');
+          haptic('light');
+        });
+
+        $('refreshAfterSignal').addEventListener('click', async () => {
+          await refreshStatus();
+          showToast('Статус', 'Обновлено');
+          haptic('light');
+        });
+
+        $('copySignal').addEventListener('click', () => {
+          const val = $('signalText').textContent.trim();
+          if(!val || val === '—' || val === '…'){
+            showToast('Нет сигнала', 'Сначала получи сигнал.');
+            haptic('error');
+            return;
+          }
+          copyText(val, 'Сигнал скопирован');
+        });
+
+        $('copyUserId').addEventListener('click', () => {
+          if(!userId){
+            showToast('Нет ID', 'Открой из Telegram или введи user_id вручную.');
+            haptic('error');
+            return;
+          }
+          copyText(userId, 'User ID скопирован');
+        });
+
+        $('clearHistory').addEventListener('click', () => {
+          saveHistory([]);
+          renderHistory();
+          showToast('История', 'Очищено');
+          haptic('light');
+        });
+
+        $('applyId').addEventListener('click', async () => {
+          const v = ($('manualId').value || '').trim();
+          if(!/^\d{3,}$/.test(v)){
+            showToast('ID', 'Введи корректный числовой user_id');
+            haptic('error');
+            return;
+          }
+          setUser(v);
+          $('debugInfo').textContent = 'ID применён. Регистрируем пользователя…';
+          await ensureRegistered();
+          $('debugInfo').textContent = 'Готово. Можешь получать сигнал.';
+          await refreshStatus();
+          showToast('Готово', 'ID применён');
+          haptic('success');
+        });
+
+        // Support button
+        $('btnSupport').addEventListener('click', () => {
+          if(!supportContact){
+            showToast('Поддержка', 'Контакт не задан на сервере.');
+            haptic('error');
+            return;
+          }
+          const c = supportContact.startsWith('@') ? supportContact.slice(1) : supportContact;
+          const url = `https://t.me/${encodeURIComponent(c)}`;
+          try{
+            if(tg) tg.openTelegramLink(url);
+            else window.open(url, '_blank');
+          }catch{
+            window.open(url, '_blank');
+          }
+        });
+
+        // dock nav
+        document.querySelectorAll('.tab').forEach(b => {
+          b.addEventListener('click', () => activateTab(b.dataset.tab));
+        });
+      }
+
+      /* =======================
+         BOOT
+      ======================= */
+      async function boot(){
+        tgInit();
+        setupFlightCanvas();
+        startStars();
+        bindUI();
+        renderHistory();
+
+        // user id
+        const tgId = getTgUserId();
+        const stored = getStoredUser();
+        setUser(tgId || stored);
+
+        if(tgId){
+          showToast('Telegram', 'ID подхвачен автоматически');
+        } else {
+          showToast('Подсказка', 'Открой из Telegram для авто‑ID или введи ID вручную.');
+          $('debugInfo').textContent = 'Вы открыли Mini App вне Telegram. Это ок для теста.';
+        }
+
+        // restore last signal view (optional)
+        try{
+          const ls = localStorage.getItem(LS.lastSignal);
+          if(ls){
+            $('signalText').innerHTML = `<span>x${ls}</span>`;
+            $('flightValue').innerHTML = `<span>x${ls}</span>`;
+          } else {
+            setIdleSignalUI();
+          }
+        }catch{
+          setIdleSignalUI();
+        }
+
+        if(userId){
+          await ensureRegistered();
+          await refreshStatus();
+        } else {
+          $('statusShort').textContent = '—';
+          $('remainingShort').textContent = '—';
+          setSupportLink('');
+        }
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
